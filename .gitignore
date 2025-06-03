@@ -1,0 +1,11 @@
+# Archivos de credenciales de Firebase Admin (NO subir a Git)
+firebase-admin.json
+
+# Variables de entorno (NO subir a Git)
+.env
+
+# Directorio de uploads (generalmente no se sube a Git)
+uploads/
+
+# Dependencias de Node.js
+node_modules/
