@@ -1,17 +1,17 @@
-// routes/files.js
+// routes/files.js (Backend)
 
 const express = require('express');
 const router = express.Router();
 const multer = require('multer');
-const fs = require('fs/promises');
-const path = require('path');
+const fs = require('fs/promises'); // Módulo para operaciones de sistema de archivos
+const path = require('path'); // Módulo path
 const { v4: uuidv4 } = require('uuid'); // Para generar IDs únicos para archivos
 
 // Modificación de Multer para almacenar en disco
 const storage = multer.diskStorage({
     destination: (req, file, cb) => {
-        const uploadDir = req.app.get('uploadDir');
-        fs.mkdir(uploadDir, { recursive: true })
+        const uploadDir = req.app.get('uploadDir'); // Obtenemos el directorio de cargas
+        fs.mkdir(uploadDir, { recursive: true }) // Asegura que el directorio exista
             .then(() => cb(null, uploadDir))
             .catch(err => cb(err));
     },
@@ -25,85 +25,127 @@ const storage = multer.diskStorage({
 const upload = multer({
     storage: storage,
     limits: {
-        fileSize: 50 * 1024 * 1024
+        fileSize: 50 * 1024 * 1024 // Límite de 50MB por archivo
     }
 });
 
-// Recibe la instancia de la base de datos SQLite, el middleware de auth y el directorio de uploads
+// Ahora el módulo exporta una función que recibe db, authenticateToken y uploadDir
 module.exports = (sqliteDb, authenticateToken, uploadDir) => {
-    router.use((req, res, next) => {
-        req.app.set('uploadDir', uploadDir);
-        next();
-    });
 
-    // Ruta para subir archivos
+    // Ruta para subir un archivo
     router.post('/upload', authenticateToken, upload.single('file'), async (req, res) => {
-        if (!req.file) {
-            return res.status(400).json({ message: 'No se proporcionó ningún archivo.' });
+        const userId = req.user.uid; // ID del usuario autenticado
+        const { description } = req.body; // Descripción opcional enviada en el formulario
+        const file = req.file;
+
+        if (!file) {
+            return res.status(400).json({ message: 'No se subió ningún archivo.' });
         }
 
-        const userId = req.user.uid;
-        const file = req.file;
-        const fileId = uuidv4(); // Generar un ID único para el archivo en la DB
-        const storageName = file.filename; // Nombre con el que Multer lo guardó en disco
+        const fileId = uuidv4(); // Generar un ID único para el archivo
+        const fechaSubida = Date.now();
 
         try {
-            const fileUrl = `${req.protocol}://${req.get('host')}/uploads/${storageName}`;
-            const fechaSubida = Date.now(); // Timestamp en milisegundos
-
-            // Guardar metadatos del archivo en tu tabla 'Archivos' de SQLite
+            // Guardar metadatos del archivo en SQLite
             await new Promise((resolve, reject) => {
                 sqliteDb.run(
-                    `INSERT INTO Archivos (id, nombre_archivo, ruta_almacenamiento, tipo_mime, tamaño, id_usuario_propietario, fecha_subida, descripcion, url) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-                    [fileId, file.originalname, storageName, file.mimetype, file.size, userId, fechaSubida, '', fileUrl], // Descripción vacía por defecto
+                    `INSERT INTO Archivos (id, id_usuario_propietario, nombre_archivo, ruta_archivo, tipo_mime, tamano, descripcion, fecha_subida) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+                    [fileId, userId, file.originalname, file.path, file.mimetype, file.size, description || null, fechaSubida],
                     function(err) {
                         if (err) {
+                            console.error('Error SQLite al insertar archivo:', err.message);
                             reject(err);
                         } else {
-                            resolve();
+                            resolve(this);
                         }
                     }
                 );
             });
 
+            // Devolver la URL completa del archivo para acceso directo desde el frontend
+            // Asumiendo que el backend Express sirve la carpeta 'uploads'
+            const fileUrl = `/uploads/${file.filename}`; // Ruta relativa al backend
+
             res.status(201).json({
-                message: 'Archivo subido exitosamente.',
+                message: 'Archivo subido y metadatos guardados exitosamente.',
                 file: {
                     id: fileId,
                     name: file.originalname,
-                    size: file.size,
+                    description: description || null,
                     url: fileUrl,
-                    uploadedAt: fechaSubida // Devolver el timestamp para el frontend
+                    type: file.mimetype,
+                    size: file.size,
+                    uploadedAt: fechaSubida
                 }
             });
 
         } catch (error) {
-            console.error('Error al subir archivo y guardar metadatos en SQLite (tabla Archivos):', error);
-            // Si falla la DB, intentar eliminar el archivo del disco para evitar huérfanos
-            const filePath = path.join(uploadDir, storageName);
-            await fs.unlink(filePath).catch(unlinkErr => console.error('Error al limpiar archivo en disco tras fallo de DB:', unlinkErr));
-            res.status(500).json({ message: 'Error en el servidor al subir archivo.', error: error.message });
+            console.error('Error al procesar la subida del archivo:', error);
+            // Si hay un error al guardar en la DB, intentar eliminar el archivo del disco
+            if (file) {
+                await fs.unlink(file.path).catch(unlinkErr => {
+                    console.error('Error al eliminar archivo subido después de fallo en DB:', unlinkErr);
+                });
+            }
+            res.status(500).json({ message: 'Error en el servidor al subir el archivo.', error: error.message });
         }
     });
 
-    // Ruta para listar archivos del usuario
+    // Ruta para obtener todos los archivos de un usuario
     router.get('/', authenticateToken, async (req, res) => {
         const userId = req.user.uid;
 
         try {
             const files = await new Promise((resolve, reject) => {
-                sqliteDb.all(`SELECT id, nombre_archivo AS name, tamaño AS size, url, fecha_subida AS uploadedAt FROM Archivos WHERE id_usuario_propietario = ?`, [userId], (err, rows) => {
+                sqliteDb.all(`SELECT id, nombre_archivo, ruta_archivo, tipo_mime, tamano, descripcion, fecha_subida FROM Archivos WHERE id_usuario_propietario = ?`, [userId], (err, rows) => {
                     if (err) {
+                        console.error('Error SQLite al obtener archivos:', err.message);
                         reject(err);
                     } else {
-                        resolve(rows);
+                        // Transformar ruta_archivo a URL accesible desde el frontend
+                        const transformedRows = rows.map(row => ({
+                            ...row,
+                            url: `/uploads/${path.basename(row.ruta_archivo)}`
+                        }));
+                        resolve(transformedRows);
                     }
                 });
             });
             res.status(200).json({ files });
         } catch (error) {
-            console.error('Error al listar archivos desde SQLite (tabla Archivos):', error);
-            res.status(500).json({ message: 'Error en el servidor al listar archivos.', error: error.message });
+            console.error('Error al obtener archivos:', error);
+            res.status(500).json({ message: 'Error en el servidor al obtener archivos.', error: error.message });
+        }
+    });
+
+    // Ruta para obtener detalles de un archivo específico
+    router.get('/:fileId', authenticateToken, async (req, res) => {
+        const { fileId } = req.params;
+        const userId = req.user.uid;
+
+        try {
+            const file = await new Promise((resolve, reject) => {
+                sqliteDb.get(`SELECT id, nombre_archivo, ruta_archivo, tipo_mime, tamano, descripcion, fecha_subida FROM Archivos WHERE id = ? AND id_usuario_propietario = ?`, [fileId, userId], (err, row) => {
+                    if (err) reject(err);
+                    else resolve(row);
+                });
+            });
+
+            if (!file) {
+                return res.status(404).json({ message: 'Archivo no encontrado o no tienes permiso para acceder.' });
+            }
+
+            // Transformar ruta_archivo a URL accesible desde el frontend
+            const fileWithUrl = {
+                ...file,
+                url: `/uploads/${path.basename(file.ruta_archivo)}`
+            };
+
+            res.status(200).json({ file: fileWithUrl });
+
+        } catch (error) {
+            console.error('Error al obtener detalles del archivo:', error);
+            res.status(500).json({ message: 'Error en el servidor al obtener detalles del archivo.', error: error.message });
         }
     });
 
@@ -111,47 +153,43 @@ module.exports = (sqliteDb, authenticateToken, uploadDir) => {
     router.delete('/:fileId', authenticateToken, async (req, res) => {
         const { fileId } = req.params;
         const userId = req.user.uid;
-        const uploadDir = req.app.get('uploadDir');
 
         try {
-            // Obtener metadatos del archivo de tu tabla 'Archivos' de SQLite
-            const fileData = await new Promise((resolve, reject) => {
-                sqliteDb.get(`SELECT ruta_almacenamiento AS storageName FROM Archivos WHERE id = ? AND id_usuario_propietario = ?`, [fileId, userId], (err, row) => {
-                    if (err) {
-                        reject(err);
-                    } else if (!row) {
-                        resolve(null); // Archivo no encontrado o no pertenece al usuario
-                    } else {
-                        resolve(row);
-                    }
+            // 1. Obtener la ruta del archivo del sistema de archivos antes de eliminar el registro de la DB
+            const fileToDelete = await new Promise((resolve, reject) => {
+                sqliteDb.get(`SELECT ruta_archivo FROM Archivos WHERE id = ? AND id_usuario_propietario = ?`, [fileId, userId], (err, row) => {
+                    if (err) reject(err);
+                    else resolve(row);
                 });
             });
 
-            if (!fileData) {
+            if (!fileToDelete) {
                 return res.status(404).json({ message: 'Archivo no encontrado o no tienes permiso para eliminarlo.' });
             }
 
-            // Eliminar el archivo del disco
-            const filePath = path.join(uploadDir, fileData.storageName);
-            await fs.unlink(filePath).catch(err => {
-                if (err.code === 'ENOENT') {
-                    console.warn(`Archivo en disco no encontrado para eliminar: ${filePath}`);
-                } else {
-                    throw err; // Re-lanzar otros errores de eliminación de archivo
-                }
-            });
+            const filePath = fileToDelete.ruta_archivo;
 
-            // Eliminar los metadatos del archivo de tu tabla 'Archivos' de SQLite
-            await new Promise((resolve, reject) => {
-                sqliteDb.run(`DELETE FROM Archivos WHERE id = ?`, [fileId], function(err) {
+            // 2. Eliminar el registro de la base de datos
+            const result = await new Promise((resolve, reject) => {
+                sqliteDb.run(`DELETE FROM Archivos WHERE id = ? AND id_usuario_propietario = ?`, [fileId, userId], function(err) {
                     if (err) {
+                        console.error('Error SQLite al eliminar archivo:', err.message);
                         reject(err);
-                    } else if (this.changes === 0) {
-                        reject(new Error('No se pudo eliminar el archivo de la base de datos.'));
                     } else {
-                        resolve();
+                        resolve(this);
                     }
                 });
+            });
+
+            if (result.changes === 0) {
+                return res.status(404).json({ message: 'Archivo no encontrado o no tienes permiso para eliminarlo.' });
+            }
+
+            // 3. Eliminar el archivo del sistema de archivos
+            await fs.unlink(filePath).catch(err => {
+                console.warn(`Advertencia: No se pudo eliminar el archivo físico ${filePath}:`, err);
+                // No devolvemos error 500 si el archivo físico no se puede eliminar,
+                // ya que ya se eliminó de la DB y la operación principal fue exitosa.
             });
 
             res.status(200).json({ message: 'Archivo eliminado exitosamente.' });
@@ -162,31 +200,41 @@ module.exports = (sqliteDb, authenticateToken, uploadDir) => {
         }
     });
 
-    // Ruta para descargar un archivo (simplemente retorna la URL local)
-    router.get('/:fileId/download', authenticateToken, async (req, res) => {
+    // Ruta para actualizar los metadatos de un archivo
+    router.put('/:fileId', authenticateToken, async (req, res) => {
         const { fileId } = req.params;
+        const { name, description } = req.body; // Campos que se pueden actualizar
         const userId = req.user.uid;
 
+        if (!name) {
+            return res.status(400).json({ message: 'El nombre del archivo es requerido.' });
+        }
+
         try {
-            const fileData = await new Promise((resolve, reject) => {
-                sqliteDb.get(`SELECT url FROM Archivos WHERE id = ? AND id_usuario_propietario = ?`, [fileId, userId], (err, row) => {
-                    if (err) {
-                        reject(err);
-                    } else {
-                        resolve(row);
+            const result = await new Promise((resolve, reject) => {
+                sqliteDb.run(
+                    `UPDATE Archivos SET nombre_archivo = ?, descripcion = ? WHERE id = ? AND id_usuario_propietario = ?`,
+                    [name, description || '', fileId, userId],
+                    function(err) {
+                        if (err) {
+                            console.error('ERROR SQLite al actualizar archivo:', err.message);
+                            reject(err);
+                        } else {
+                            resolve(this);
+                        }
                     }
-                });
+                );
             });
 
-            if (!fileData) {
-                return res.status(404).json({ message: 'Archivo no encontrado o no tienes permiso para descargarlo.' });
+            if (result.changes === 0) {
+                return res.status(404).json({ message: 'Archivo no encontrado o no tienes permiso para actualizarlo.' });
             }
 
-            res.status(200).json({ downloadUrl: fileData.url });
+            res.status(200).json({ message: 'Metadatos del archivo actualizados exitosamente.' });
 
         } catch (error) {
-            console.error('Error al generar URL de descarga desde SQLite (tabla Archivos):', error);
-            res.status(500).json({ message: 'Error en el servidor al generar URL de descarga.', error: error.message });
+            console.error('Error al actualizar metadatos del archivo:', error);
+            res.status(500).json({ message: 'Error en el servidor al actualizar metadatos del archivo.', error: error.message });
         }
     });
 

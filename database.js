@@ -2,16 +2,23 @@
 
 const sqlite3 = require('sqlite3').verbose();
 const path = require('path');
+const fs = require('fs'); // Módulo para operaciones de sistema de archivos
 
-// Ruta al archivo de la base de datos SQLite
-// ¡IMPORTANTE! Asegúrate de que esta ruta sea CORRECTA para tu archivo .db
-const DB_PATH = path.join('C:', 'Users', 'Usuario', 'Documents', 'JoseAndres', 'visual_studio', 'proyecto', 'base de datos', 'uni-sync.db');
+// Ruta relativa al archivo de la base de datos SQLite
+// Se creará en una carpeta 'data' en el mismo directorio que este archivo.
+const DB_PATH = path.join(__dirname, 'data', 'uni-sync.db');
 
 let db;
 
 // Función para inicializar la base de datos y crear tablas si no existen
 function initializeDatabase() {
     return new Promise((resolve, reject) => {
+        // Asegurarse de que el directorio 'data' exista
+        const dataDir = path.dirname(DB_PATH);
+        if (!fs.existsSync(dataDir)) {
+            fs.mkdirSync(dataDir, { recursive: true });
+        }
+
         db = new sqlite3.Database(DB_PATH, sqlite3.OPEN_READWRITE | sqlite3.OPEN_CREATE, (err) => {
             if (err) {
                 console.error('Error al abrir/crear la base de datos SQLite:', err.message);
@@ -20,13 +27,15 @@ function initializeDatabase() {
                 console.log('Conectado a la base de datos SQLite:', DB_PATH);
                 // Crear tablas si no existen, con tu esquema
                 db.serialize(() => {
-                    // Tabla Usuarios (CRÍTICO: id TEXT PRIMARY KEY)
-                    // El id aquí será el UID de Firebase, que es TEXT (ej. "someFirebaseUID123")
+                    // Tabla Usuarios
+                    // ADVERTENCIA DE SEGURIDAD: Almacenar contraseñas en texto plano es INSEGURO para producción.
+                    // Para una aplicación real, usa un algoritmo de hashing como bcrypt.
                     db.run(`CREATE TABLE IF NOT EXISTS Usuarios (
-                        id TEXT PRIMARY KEY, -- Usaremos el UID de Firebase como ID (TEXT)
+                        id TEXT PRIMARY KEY,
                         nombre_usuario TEXT NOT NULL UNIQUE,
                         email TEXT NOT NULL UNIQUE,
-                        fecha_registro INTEGER NOT NULL, -- Almacenar como timestamp
+                        password TEXT NOT NULL, -- Nuevo campo para la contraseña
+                        fecha_registro INTEGER NOT NULL,
                         estado TEXT
                     )`, (err) => {
                         if (err) {
@@ -37,17 +46,16 @@ function initializeDatabase() {
                         }
                     });
 
-                    // Tabla Archivos (id TEXT PRIMARY KEY, id_usuario_propietario TEXT)
+                    // Tabla Archivos
                     db.run(`CREATE TABLE IF NOT EXISTS Archivos (
-                        id TEXT PRIMARY KEY, -- Usaremos UUID para ID del archivo (TEXT)
+                        id TEXT PRIMARY KEY,
+                        id_usuario_propietario TEXT NOT NULL,
                         nombre_archivo TEXT NOT NULL,
-                        ruta_almacenamiento TEXT NOT NULL UNIQUE, -- Nombre del archivo en disco local
-                        tipo_mime TEXT NOT NULL,
-                        tamaño INTEGER NOT NULL,
-                        id_usuario_propietario TEXT NOT NULL, -- UID de Firebase (TEXT)
-                        fecha_subida INTEGER NOT NULL, -- Almacenar como timestamp
+                        ruta_archivo TEXT NOT NULL, -- Ruta completa en el servidor
+                        tipo_mime TEXT,
+                        tamano INTEGER,
                         descripcion TEXT,
-                        url TEXT NOT NULL, -- URL accesible vía HTTP
+                        fecha_subida INTEGER NOT NULL,
                         FOREIGN KEY (id_usuario_propietario) REFERENCES Usuarios(id) ON DELETE CASCADE
                     )`, (err) => {
                         if (err) {
@@ -58,17 +66,15 @@ function initializeDatabase() {
                         }
                     });
 
-                    // Tabla Compartidos (todos los IDs referenciados serán TEXT)
+                    // Tabla Compartidos (se mantiene por si se usa en el futuro para compartir,
+                    // aunque la lógica de compartir no está implementada en este alcance)
                     db.run(`CREATE TABLE IF NOT EXISTS Compartidos (
-                        id TEXT PRIMARY KEY, -- Usaremos UUID para ID de la entrada compartida (TEXT)
-                        id_archivo TEXT NOT NULL, -- Referencia a Archivos.id (TEXT)
-                        id_usuario_compartido_con TEXT NOT NULL, -- Referencia a Usuarios.id (TEXT)
-                        permiso TEXT NOT NULL, -- Ej: 'lectura', 'escritura'
-                        fecha_compartido INTEGER NOT NULL, -- Almacenar como timestamp
-                        id_usuario_que_comparte TEXT NOT NULL, -- Referencia a Usuarios.id (TEXT)
+                        id_archivo TEXT NOT NULL,
+                        id_usuario_compartido_con TEXT NOT NULL,
+                        fecha_compartido INTEGER NOT NULL,
+                        PRIMARY KEY (id_archivo, id_usuario_compartido_con),
                         FOREIGN KEY (id_archivo) REFERENCES Archivos(id) ON DELETE CASCADE,
-                        FOREIGN KEY (id_usuario_compartido_con) REFERENCES Usuarios(id) ON DELETE CASCADE,
-                        FOREIGN KEY (id_usuario_que_comparte) REFERENCES Usuarios(id) ON DELETE CASCADE
+                        FOREIGN KEY (id_usuario_compartido_con) REFERENCES Usuarios(id) ON DELETE CASCADE
                     )`, (err) => {
                         if (err) {
                             console.error('Error al crear tabla Compartidos:', err.message);
@@ -78,7 +84,7 @@ function initializeDatabase() {
                         }
                     });
 
-                    // Tabla Events (userId TEXT)
+                    // Tabla Events
                     db.run(`CREATE TABLE IF NOT EXISTS events (
                         id TEXT PRIMARY KEY,
                         userId TEXT NOT NULL,
@@ -94,7 +100,7 @@ function initializeDatabase() {
                             reject(err);
                         } else {
                             console.log('Tabla events verificada/creada.');
-                            resolve(db); // Resuelve la promesa principal solo después de que todas las tablas intenten crearse
+                            resolve(db); // Resuelve la promesa con la instancia de la DB
                         }
                     });
                 });
@@ -106,5 +112,5 @@ function initializeDatabase() {
 // Exportar la función de inicialización y la instancia de la base de datos
 module.exports = {
     initializeDatabase,
-    getDb: () => db // Para obtener la instancia de la base de datos una vez inicializada
+    getDb: () => db
 };

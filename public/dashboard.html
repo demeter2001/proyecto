@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Panel de Control - UniSync</title>
+    <!-- Carga Tailwind CSS localmente -->
+    <link rel="stylesheet" href="css/tailwind.min.css">
+    <link rel="stylesheet" href="dashboard.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Iconos ahora con emojis o SVGs inline, ya no desde CDN de Font Awesome -->
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+    </style>
+</head>
+<body class="bg-gray-100 text-gray-900">
+    <nav class="bg-white shadow-md p-4">
+        <div class="container mx-auto flex justify-between items-center">
+            <a href="dashboard.html" class="text-2xl font-bold text-blue-600">UniSync</a>
+            <div class="space-x-4 flex items-center">
+                <span class="text-gray-700 font-medium" id="userNameDisplay">¡Hola, Estudiante!</span>
+                <!-- Nuevo enlace a Configuración -->
+                <a href="settings.html" class="text-gray-700 hover:text-gray-900 font-medium px-3 py-2 rounded-lg transition duration-200">
+                    ⚙️ Configuración
+                </a>
+                <button id="logoutButton" class="bg-red-500 text-white px-4 py-2 rounded-lg hover:bg-red-600 transition duration-300">
+                    Cerrar Sesión
+                </button>
+            </div>
+        </div>
+    </nav>
+
+    <main class="container mx-auto mt-8 p-4">
+        <h1 class="text-4xl font-bold text-center mb-8 text-gray-800">Tu Panel de Control</h1>
+
+        <!-- Sección de Archivos -->
+        <section class="bg-white p-8 rounded-xl shadow-lg mb-8">
+            <h2 class="text-3xl font-bold mb-6 text-gray-800 flex items-center">
+                📂 Gestión de Archivos
+            </h2>
+            <div class="mb-6">
+                <label for="fileInput" class="block text-sm font-medium text-gray-700 mb-2">Subir Nuevo Archivo:</label>
+                <div class="flex items-center space-x-3">
+                    <input type="file" id="fileInput" name="fileInput"
+                           class="block w-full text-sm text-gray-900 border border-gray-300 rounded-lg cursor-pointer bg-gray-50 focus:outline-none file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100"
+                           accept=".pdf,.doc,.docx,.txt,.ppt,.pptx,.xls,.xlsx,.zip">
+                    <button id="uploadButton" class="bg-blue-600 text-white px-6 py-2 rounded-lg hover:bg-blue-700 transition duration-300">
+                        Subir
+                    </button>
+                </div>
+                <div id="uploadStatus" class="mt-3 p-3 text-sm text-center rounded-lg hidden" role="alert"></div>
+            </div>
+
+            <h3 class="text-xl font-semibold mb-4 text-gray-800">Tus Archivos Subidos:</h3>
+            <ul id="fileList" class="space-y-4">
+                <!-- Los archivos se cargarán aquí -->
+                <li class="p-4 bg-gray-50 rounded-lg shadow-sm text-gray-500 text-center">No hay archivos subidos.</li>
+            </ul>
+        </section>
+
+        <!-- Sección de Calendario y Eventos -->
+        <section class="bg-white p-8 rounded-xl shadow-lg">
+            <h2 class="text-3xl font-bold mb-6 text-gray-800 flex items-center">
+                📅 Calendario y Eventos
+            </h2>
+
+            <!-- Controles del Calendario -->
+            <div class="flex justify-between items-center mb-6">
+                <button id="prevMonth" class="bg-gray-200 text-gray-700 px-4 py-2 rounded-lg hover:bg-gray-300 transition duration-200">
+                    Mes Anterior
+                </button>
+                <h3 id="currentMonthYear" class="text-2xl font-semibold text-gray-800"></h3>
+                <button id="nextMonth" class="bg-gray-200 text-gray-700 px-4 py-2 rounded-lg hover:bg-gray-300 transition duration-200">
+                    Mes Siguiente
+                </button>
+            </div>
+
+            <!-- Días de la semana -->
+            <div class="grid grid-cols-7 gap-2 text-center font-medium text-gray-600 mb-4">
+                <div>Dom</div>
+                <div>Lun</div>
+                <div>Mar</div>
+                <div>Mié</div>
+                <div>Jue</div>
+                <div>Vie</div>
+                <div>Sáb</div>
+            </div>
+
+            <!-- Días del calendario -->
+            <div id="calendarDays" class="grid grid-cols-7 gap-2 calendar-container">
+                <!-- Los días del calendario se generarán aquí -->
+            </div>
+
+            <h3 class="text-xl font-semibold mt-8 mb-4 text-gray-800">Eventos para el día seleccionado:</h3>
+            <div id="eventList" class="space-y-3 p-4 bg-gray-50 rounded-lg shadow-sm min-h-[100px]">
+                <!-- Los eventos se cargarán aquí -->
+                <p class="text-gray-500 text-center">Selecciona un día para ver sus eventos o añade uno nuevo.</p>
+            </div>
+
+            <div class="mt-6 flex justify-center">
+                <button id="addEventButton" class="bg-purple-600 text-white px-6 py-3 rounded-lg hover:bg-purple-700 transition duration-300">
+                    + Añadir Nuevo Evento
+                </button>
+            </div>
+        </section>
+        <div id="messageBox" class="mt-4 p-3 text-sm text-center rounded-lg hidden" role="alert"></div>
+    </main>
+
+    <footer class="bg-gray-900 text-gray-400 py-6 text-center mt-8 rounded-t-lg mx-4">
+        <div class="container mx-auto px-4">
+            <p>&copy; 2025 UniSync. Todos los derechos reservados.</p>
+        </div>
+    </footer>
+
+    <!-- Modal para añadir/editar evento -->
+    <div id="eventModal" class="fixed inset-0 bg-gray-600 bg-opacity-50 flex items-center justify-center hidden">
+        <div class="bg-white p-8 rounded-xl shadow-2xl w-full max-w-md">
+            <h2 id="eventModalTitle" class="text-2xl font-bold mb-6 text-gray-800">Añadir Nuevo Evento</h2>
+            <form id="eventForm" class="space-y-4">
+                <div>
+                    <label for="eventTitle" class="block text-sm font-medium text-gray-700">Título del Evento</label>
+                    <input type="text" id="eventTitle" required
+                           class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm">
+                </div>
+                <div>
+                    <label for="eventDate" class="block text-sm font-medium text-gray-700">Fecha</label>
+                    <input type="date" id="eventDate" required
+                           class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm">
+                </div>
+                <div>
+                    <label for="eventDescription" class="block text-sm font-medium text-gray-700">Descripción (opcional)</label>
+                    <textarea id="eventDescription" rows="3"
+                              class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm"></textarea>
+                </div>
+                <button type="submit" id="saveEventButton" class="w-full bg-blue-600 text-white py-2 px-4 rounded-lg hover:bg-blue-700">
+                    Guardar Evento
+                </button>
+                <button type="button" id="cancelEventButton" class="w-full bg-gray-300 text-gray-800 py-2 px-4 rounded-lg hover:bg-gray-400 mt-2">
+                    Cancelar
+                </button>
+            </form>
+            <div id="eventModalMessageBox" class="mt-4 p-3 text-sm text-center rounded-lg hidden" role="alert"></div>
+        </div>
+    </div>
+
+    <!-- Modal para ver/editar/eliminar archivo -->
+    <div id="fileModal" class="fixed inset-0 bg-gray-600 bg-opacity-50 flex items-center justify-center hidden">
+        <div class="bg-white p-8 rounded-xl shadow-2xl w-full max-w-md">
+            <h2 id="fileModalTitle" class="text-2xl font-bold mb-6 text-gray-800">Detalles del Archivo</h2>
+            <div id="fileModalContent" class="mb-4 overflow-auto max-h-96 border border-gray-300 rounded-lg p-2">
+                <!-- Contenido del archivo o mensaje de previsualización -->
+            </div>
+            <form id="editFileForm" class="space-y-4 hidden">
+                <div>
+                    <label for="editFileName" class="block text-sm font-medium text-gray-700">Nombre del Archivo</label>
+                    <input type="text" id="editFileName" class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm">
+                </div>
+                <div>
+                    <label for="editFileDescription" class="block text-sm font-medium text-gray-700">Descripción (opcional)</label>
+                    <textarea id="editFileDescription" rows="3" class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm"></textarea>
+                </div>
+                <button type="submit" class="w-full bg-blue-600 text-white py-2 px-4 rounded-lg hover:bg-blue-700">Guardar Cambios</button>
+            </form>
+            <div id="fileModalMessageBox" class="mt-4 p-3 text-sm text-center rounded-lg hidden" role="alert"></div>
+            <div class="mt-6 flex justify-between space-x-2">
+                <button id="viewFileButton" class="flex-1 bg-green-500 text-white py-2 px-4 rounded-lg hover:bg-green-600">Ver Archivo</button>
+                <button id="editMetadataButton" class="flex-1 bg-yellow-500 text-white py-2 px-4 rounded-lg hover:bg-yellow-600">Editar Metadatos</button>
+                <button id="deleteFileButton" class="flex-1 bg-red-500 text-white py-2 px-4 rounded-lg hover:bg-red-600">Eliminar</button>
+                <button id="closeFileModalButton" class="flex-1 bg-gray-300 text-gray-800 py-2 px-4 rounded-lg hover:bg-gray-400">Cerrar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal de confirmación genérico -->
+    <div id="confirmationModal" class="fixed inset-0 bg-gray-600 bg-opacity-50 flex items-center justify-center hidden">
+        <div class="bg-white p-8 rounded-xl shadow-2xl w-full max-w-sm text-center">
+            <p id="confirmationMessage" class="text-lg font-medium text-gray-800 mb-6">¿Estás seguro de que quieres realizar esta acción?</p>
+            <div class="flex justify-center space-x-4">
+                <button id="confirmYes" class="bg-red-600 text-white px-6 py-2 rounded-lg hover:bg-red-700 transition duration-300">Sí</button>
+                <button id="confirmNo" class="bg-gray-300 text-gray-800 px-6 py-2 rounded-lg hover:bg-gray-400 transition duration-300">No</button>
+            </div>
+        </div>
+    </div>
+
+
+    <script type="module" src="dashboard.js"></script>
+</body>
+</html>

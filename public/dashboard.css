@@ -1,0 +1,62 @@
+/* dashboard.css */
+
+body {
+    font-family: 'Inter', sans-serif;
+}
+
+/* Estilos específicos para el calendario */
+.calendar-container .day {
+    padding: 8px;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: background-color 0.2s ease-in-out;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 40px; /* Asegura un tamaño mínimo para los días */
+}
+
+.calendar-container .day:hover {
+    background-color: #e0f2fe; /* blue-100 */
+}
+
+.calendar-container .day.current-month {
+    color: #374151; /* gray-700 */
+}
+
+.calendar-container .day.other-month {
+    color: #9ca3af; /* gray-400 */
+}
+
+.calendar-container .day.today {
+    background-color: #bfdbfe; /* blue-200 */
+    font-weight: bold;
+    border: 2px solid #3b82f6; /* blue-500 */
+}
+
+.calendar-container .day.has-event {
+    background-color: #a78bfa; /* purple-400 */
+    color: white;
+    font-weight: bold;
+}
+
+.calendar-container .day.has-event:hover {
+    background-color: #8b5cf6; /* purple-500 */
+}
+
+/* Estilos para el cuadro de estado de subida */
+#uploadStatus.success {
+    background-color: #d1fae5; /* green-100 */
+    color: #065f46; /* green-800 */
+    border: 1px solid #34d399; /* green-400 */
+    padding: 12px;
+    border-radius: 8px;
+}
+
+#uploadStatus.error {
+    background-color: #fee2e2; /* red-100 */
+    color: #991b1b; /* red-800 */
+    border: 1px solid #f87171; /* red-400 */
+    padding: 12px;
+    border-radius: 8px;
+}

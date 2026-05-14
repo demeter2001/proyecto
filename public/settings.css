@@ -1,0 +1,18 @@
+/* settings.css */
+
+body {
+    font-family: 'Inter', sans-serif;
+}
+
+/* Estilos para el cuadro de mensaje */
+#messageBox.success, #passwordResetMessage.success {
+    background-color: #d1fae5; /* green-100 */
+    color: #065f46; /* green-800 */
+    border: 1px solid #34d399; /* green-400 */
+}
+
+#messageBox.error, #passwordResetMessage.error {
+    background-color: #fee2e2; /* red-100 */
+    color: #991b1b; /* red-800 */
+    border: 1px solid #f87171; /* red-400 */
+}

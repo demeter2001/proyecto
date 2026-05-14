@@ -1,0 +1,21 @@
+/* home.css */
+
+/* No se necesitan muchos estilos personalizados si se usa Tailwind CSS. */
+/* Este archivo puede usarse para ajustes finos o estilos no cubiertos por Tailwind. */
+
+body {
+    /* Asegura que la fuente Inter se aplique globalmente si no se define en Tailwind config */
+    font-family: 'Inter', sans-serif;
+}
+
+/* Ejemplo de un estilo personalizado que no es directamente de Tailwind */
+/* Aunque Tailwind es preferido, esto muestra dónde irían los estilos adicionales */
+.container {
+    max-width: 1200px; /* Ajusta el ancho máximo del contenedor */
+}
+
+/* Animaciones o transiciones adicionales si se necesitan */
+/* Por ejemplo, para un efecto de desplazamiento suave en la navegación */
+html {
+    scroll-behavior: smooth;
+}
